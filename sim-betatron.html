@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ベータトロン(誘導電場で電子を加速) — 動く物理ノート</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css">
+<style>
+  /* このページ専用: 図を見ながら操作できるよう横並び(スマホでは図を上に固定) */
+  .bt-stage{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:18px;align-items:start;}
+  .bt-stage canvas.sim{height:clamp(420px,46vw,540px);touch-action:none;}
+  .bt-left{position:sticky;top:8px;}
+  .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+  .row + .row{margin-top:8px;}
+  .grp{margin-top:14px;}
+  .grp > .lbl{display:block;font-size:0.84rem;color:var(--ink-soft);margin-bottom:6px;}
+  .vbtns{display:flex;flex-direction:column;gap:6px;}
+  .vbtns .btn{text-align:left;padding:7px 10px;font-size:0.88rem;}
+  .bt-right .ctrl input{width:100%;accent-color:var(--accent);height:28px;}
+  .row .btn{flex:1;padding:5px 2px;min-width:0;white-space:nowrap;font-size:0.86rem;}
+  .checks{margin:6px 0 0;display:flex;flex-direction:column;gap:4px;font-size:0.88rem;color:var(--ink-soft);}
+  .checks label{display:flex;align-items:center;gap:8px;cursor:pointer;}
+  .checks input{accent-color:var(--accent);width:16px;height:16px;margin:0;}
+  .bt-btns{margin-top:14px;}
+  .bt-right .hint{margin:10px 0 0;line-height:1.6;font-size:0.84rem;}
+  .legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:10px 2px 0;padding:0;list-style:none;font-size:0.82rem;color:var(--ink-soft);}
+  .legend li{display:flex;align-items:center;gap:6px;}
+  .legend svg{flex:none;}
+  /* くわしい数値と設定(ふだんは閉じておく) */
+  details.more{margin:18px 0 0;border:1px dashed var(--line);border-radius:12px;padding:10px 14px;background:var(--paper-card);}
+  details.more summary{cursor:pointer;font-size:0.9rem;color:var(--ink-soft);font-weight:500;}
+  details.more[open] summary{margin-bottom:6px;}
+  details.more .controls{margin-top:10px;}
+  details.more .readout li{font-size:0.78rem;}
+  details.more p.small{font-size:0.8rem;color:var(--ink-faint);margin:10px 0 0;line-height:1.6;}
+  .steps .btn{font-size:0.9rem;padding:7px 2px;}
+  .say{margin:10px 0 0;padding:10px 14px;border-radius:12px;background:var(--paper-card-2);border:1px solid var(--line);}
+  .say h3{margin:0 0 4px;font-family:"Zen Maru Gothic",sans-serif;font-size:1rem;color:var(--em);}
+  .say p{margin:0;font-size:0.88rem;line-height:1.7;color:var(--ink);}
+  .say p.try{margin-top:6px;color:var(--ink-soft);}
+  [hidden]{display:none !important;}
+  @media (max-width:860px){
+    .bt-stage{grid-template-columns:1fr;gap:10px;}
+    .bt-left{display:contents;}
+    .bt-fig{position:sticky;top:0;z-index:5;background:var(--paper-card);padding:6px 0 4px;box-shadow:0 8px 10px -10px var(--shadow);}
+    .bt-stage canvas.sim{height:clamp(330px,92vw,440px);}
+    .legend{font-size:0.76rem;gap:2px 12px;margin-top:6px;}
+    .vbtns{flex-direction:row;}
+    .vbtns .btn{flex:1;text-align:center;padding:6px 2px;font-size:0.82rem;}
+  }
+</style>
+</head>
+<body class="u-em">
+<div class="page">
+
+  <header class="site-header">
+    <a class="brand" href="./index.html">
+      <svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true">
+        <path d="M15 4 V13" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="15" cy="4" r="2" fill="var(--ink)"/>
+        <circle cx="15" cy="19" r="6" fill="var(--brand)" stroke="var(--ink)" stroke-width="1.6"/>
+      </svg>
+      <span class="brand-name">動く物理ノート</span>
+    </a>
+    <nav class="top-nav">
+      <a href="./mechanics.html">力学</a>
+      <a href="./waves.html">波動</a>
+      <a href="./electromagnetism.html" class="on">電磁気</a>
+      <a href="./thermo.html">熱と気体</a>
+    </nav>
+  </header>
+
+  <p class="crumbs"><a href="./index.html">トップ</a> / <a href="./electromagnetism.html">電磁気</a> / ベータトロン</p>
+
+  <div class="sim-head">
+    <h1>ベータトロン ― 誘導電場で電子を加速する</h1>
+    <span class="eq">2πr E = ΔΦ/Δt,  mv = erB</span>
+  </div>
+
+  <section class="stage bt-stage">
+    <div class="bt-left">
+      <div class="bt-fig"><canvas class="sim" id="sim" aria-label="ベータトロンを真上から見た図。ドーナツ形の管の中を電子が回り、強くなる磁場がつくる誘導電場で加速される"></canvas></div>
+      <div class="say" id="say" aria-live="polite"></div>
+      <ul class="legend" aria-label="図の見方">
+        <li><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--brand)" stroke-width="1.4"/><circle cx="8" cy="8" r="1.8" fill="var(--brand)"/></svg><span>磁場 B(手前向き。濃いほど強い)</span></li>
+        <li><svg width="22" height="12" viewBox="0 0 22 12"><path d="M1 6h15" stroke="var(--thermo)" stroke-width="2"/><path d="M15 2l6 4-6 4z" fill="var(--thermo)"/></svg><span>誘導電場 E(長さ=磁場の変化の速さ)</span></li>
+        <li><svg width="22" height="12" viewBox="0 0 22 12"><path d="M1 6h15" stroke="var(--wave)" stroke-width="2.4"/><path d="M15 1.5l6 4.5-6 4.5z" fill="var(--wave)"/></svg><span>電子の速度 v</span></li>
+        <li><svg width="22" height="12" viewBox="0 0 22 12"><path d="M1 6h15" stroke="var(--em)" stroke-width="2.4"/><path d="M15 1.5l6 4.5-6 4.5z" fill="var(--em)"/></svg><span>ローレンツ力(中心向き)</span></li>
+      </ul>
+    </div>
+    <div class="bt-right">
+      <div class="row steps">
+        <button class="btn small" data-step="1">① 押す</button>
+        <button class="btn small" data-step="2">② 曲げる</button>
+        <button class="btn small" data-step="3">③ 両方</button>
+      </div>
+
+      <div class="grp" data-show="1">
+        <div class="ctrl">
+          <label for="b1"><span>円の内側の磁場の強さ</span><output id="b1-out">0 %</output></label>
+          <input type="range" id="b1" min="0" max="100" step="1" value="0">
+        </div>
+        <div class="btns" style="margin-top:8px"><button class="btn small" id="auto1">自動でゆっくり強くする</button></div>
+      </div>
+
+      <div class="grp" data-show="2">
+        <span class="lbl">電子が速くなるとき、磁場は</span>
+        <div class="vbtns">
+          <button class="btn small" data-follow="0">そのまま</button>
+          <button class="btn small" data-follow="1">速さに合わせて強くする</button>
+        </div>
+      </div>
+
+      <div data-show="3">
+        <div class="grp">
+          <span class="lbl">磁場の変え方</span>
+          <div class="vbtns">
+            <button class="btn small" data-mode="auto">交流で自動</button>
+            <button class="btn small" data-mode="hand">自分で変える</button>
+          </div>
+        </div>
+        <div class="grp" id="hand-box" hidden>
+          <div class="ctrl">
+            <label for="hand"><span>電磁石の電流(磁場の強さ)</span><output id="hand-out">0 %</output></label>
+            <input type="range" id="hand" min="0" max="100" step="1" value="0">
+          </div>
+        </div>
+        <div class="grp">
+          <span class="lbl">内側の平均磁場は、軌道の磁場の</span>
+          <div class="vbtns">
+            <button class="btn small" data-k="2">ちょうど 2 倍</button>
+            <button class="btn small" data-k="1.7">足りない(1.7 倍)</button>
+            <button class="btn small" data-k="2.3">多すぎ(2.3 倍)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grp">
+        <span class="lbl">図に表示</span>
+        <div class="checks">
+          <label id="ck-e-row"><input type="checkbox" id="ck-e" checked>誘導電場 E</label>
+          <label><input type="checkbox" id="ck-v" checked>速度 v</label>
+          <label id="ck-f-row"><input type="checkbox" id="ck-f" checked>ローレンツ力</label>
+          <label><input type="checkbox" id="ck-tr" checked>電子の通り道</label>
+        </div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn small" data-sp="1">×1</button>
+        <button class="btn small" data-sp="0.25">1/4</button>
+        <button class="btn small" id="pause">停止</button>
+      </div>
+      <div class="btns bt-btns">
+        <button class="btn" id="reset">はじめから</button>
+      </div>
+    </div>
+  </section>
+
+  <details class="more">
+    <summary>くわしい数値と設定(ふだんは見なくて大丈夫です)</summary>
+    <ul class="readout" id="readout"></ul>
+    <div class="controls" id="controls"></div>
+    <p class="small">数値は STEP 3 のものです。アニメーションの時間は見やすく引きのばしています(実際の加速は交流の 1/4 周期、50 Hz なら 5 ms ほど)。グラフの点とアニメーションは同じ時間で進みます。ただし「弱すぎる」「強すぎる」では、電子がずれていく様子が見えるよう、はじめだけ全体をゆっくり進めています。「自分で変える」では実際の時間・周回数は表示しません。図の電子の回る速さも見やすく調整しています。エネルギー・速さ・半径・周回数は、特殊相対性理論を考えて実際の値を計算しています。半径の変化は、軌道付近の磁場を一様とみなして計算しています。</p>
+  </details>
+
+  <section class="notes">
+    <div class="note">
+      <h2>ポイント</h2>
+      <ul>
+        <li>ベータトロンは、<strong>電磁誘導</strong>を使って電子を加速する装置。電磁石に交流を流し、磁場が<strong>強くなっていく間</strong>(交流の 1/4 周期)だけ加速する。</li>
+        <li>円の内側を貫く磁束 Φ が増えると、円にそって<strong>誘導電場 E</strong> ができる(ファラデーの法則 <strong>2πr E = ΔΦ/Δt</strong>)。導線がなくても電場はできる。</li>
+        <li>電子は負の電荷なので、E と<strong>逆向き</strong>に力 eE を受ける。この力が進む向きと同じになるので、電子は回るたびに加速される。1 周で得るエネルギーは e × (誘導起電力) で、数十 eV と小さいが、何十万周もするので数十 MeV になる。</li>
+        <li>円運動の向心力はローレンツ力:<strong>mv²/r = evB</strong> より <strong>mv = erB</strong>(B は軌道の位置の磁場)。速くなっても半径を変えないためには、軌道の磁場 B も一緒に強くしなければならない。</li>
+        <li><strong>なぜ 2 倍?</strong> 押す強さは誘導電場 E = ΔΦ/(2πrΔt)、Φ = πr²B̄ なので、増える運動量は Δp = eEΔt = e·<strong>(r/2)</strong>·ΔB̄(r/2 は「面積 ÷ 周の長さ」)。一方、円を保つのに必要なのは Δp = e·<strong>r</strong>·ΔB。等しくすると <strong>ΔB̄ = 2ΔB</strong>。押す側には r/2 しか効かないので、内側の平均磁場を 2 倍にして帳尻を合わせる(ベータトロン条件)。だから中心の鉄心の磁場を強くしてある。</li>
+        <li>内側の磁場が一様(1 倍)だと押す力は必要な量の半分しかなく、電子は半径が半分の円まで内側へずれていく。2 倍より多いと押しすぎて外側へずれる。</li>
+        <li>電子はすぐに光速に近づくので、速さはほとんど変わらなくなるが、エネルギー(と運動量)は増え続ける。</li>
+      </ul>
+    </div>
+    <div class="note q">
+      <h2>考えてみよう</h2>
+      <ol>
+        <li>磁場は手前向きで強くなっていく。誘導電場が時計回りになることを、レンツの法則で確かめよう。</li>
+        <li>電子が反時計回りに回るのはなぜ? ローレンツ力の向き(フレミングの左手の法則)で確かめよう。電子は負の電荷であることに注意。</li>
+        <li>STEP 3 で「足りない」「多すぎ」を選ぶと、電子はどちらへずれる? 右の 2 本の棒の高さとあわせて理由を説明しよう。</li>
+        <li>STEP 1 や STEP 3 の「自分で変える」で、磁場を強くしたあと止めたり、弱めたりしてみよう。電子の速さ(エネルギー)はどうなる? 交流の磁場が弱くなり始める前に電子を取り出すのはなぜ?</li>
+        <li>電子の速さはすぐに光速の近くで頭打ちになるのに、エネルギーが増え続けるのはなぜだろう?</li>
+      </ol>
+    </div>
+  </section>
+
+  <nav class="pager">
+    <a href="./sim-twocharges.html">← 2つの点電荷と電位の谷</a>
+    <a href="./electromagnetism.html">電磁気の一覧へ</a>
+    <span></span>
+  </nav>
+
+  <footer>
+    <span>動く物理ノート — 高校物理のインタラクティブ教材</span>
+    <span>すべてブラウザ上で動作します。</span>
+    <span class="copy">© 2026 TANQ-Sラボ | tanq-s-lab.com</span>
+  </footer>
+
+</div>
+<script src="./sim-core.js"></script>
+<script>
+(function(){
+  "use strict";
+  // 単位(STEP 3): pc・エネルギーは MeV、長さ m、磁場 T。pc[MeV] = 299.79 × B[T] × r[m]
+  // STEP 1・2 は見やすさ優先の比例モデル(磁場・速さは最大を 1 とした割合)
+  var MC2 = 0.511, CB = 299.792458;
+  var S = { R: 0.30, Bm: 0.40, f: 50, Kin: 50, k: 2 };
+  var W_TUBE = 0.10, DUR = 12, HOLD_TOP = 3, HAND_RATE = 0.22;
+  var step = 1, mode = 'auto', speed = 1, paused = false, follow = 0, auto1 = false;
+  var show = { e:true, v:true, f:true, tr:true };
+  var col = {};
+  // 共通
+  var th, trail, status, hold, clock, hist, dB, r;
+  // STEP 1・2
+  var b1, b1t, u, Bfix;
+  // STEP 3
+  var tau, B, B0, Btgt, pc, turns, tReal, gNow = 1;
+
+  var SAY = {
+    1: ['STEP 1 押す ― 磁場が変化すると、円にそって電場ができる',
+        '円の内側を貫く磁場を<strong>強くしていく</strong>と、円にそって<strong>誘導電場 E</strong>(赤い矢印)ができます(電磁誘導)。電子は負の電荷なので E と逆向きに押され、回るたびに速くなります。導線がなくても電場はできます。ここでは、電子は管にそって回るものとします(曲げる仕組みは STEP 2)。',
+        'スライダーで磁場を強くする → 止める → 弱める。赤い矢印と電子の速さはどうなる?'],
+    2: ['STEP 2 曲げる ― 速くなるほど強い磁場が必要',
+        '電子を円の上で回しているのは<strong>ローレンツ力</strong>(紫の矢印)です。mv²/r = evB より <strong>r = mv/(eB)</strong>。電子が速くなっても半径を変えないためには、磁場 B も速さに比例して強くしなければなりません。ここでは、電子は何かの方法で(STEP 1 のしくみで)速くなるとします。',
+        '「磁場はそのまま」と「磁場も強くする」で、電子の通り道を比べよう。'],
+    3: ['STEP 3 ベータトロン ― 同じ磁場で「押す」と「曲げる」',
+        '押す強さは<strong>円の内側の平均磁場 B̄</strong> の変化で、曲げる強さは<strong>軌道上の磁場 B</strong> で決まります。押す側に効くのは「面積 ÷ 周の長さ = r/2」なので、増える運動量は e·(r/2)·ΔB̄、円に必要な運動量の増え方は e·r·ΔB。<strong>B̄ = 2B</strong> にすると 2 つがちょうどそろい、電子は同じ円を回り続けます。',
+        '「足りない」「多すぎ」を選んで、右の 2 本の棒と電子のずれ方を見比べよう。「ちょうど 2 倍」では 2 本がそろう。']
+  };
+
+  function cssv(n){ return getComputedStyle(document.body).getPropertyValue(n).trim(); }
+  function readCol(){ col.B = cssv('--brand'); col.E = cssv('--thermo'); col.v = cssv('--wave'); col.f = cssv('--em'); col.el = cssv('--accent-2'); }
+  function $(id){ return document.getElementById(id); }
+
+  // ---------- 物理 ----------
+  function p0c(){ var K = S.Kin/1000; return Math.sqrt(K*(K + 2*MC2)); }
+  function restart(){
+    th = -Math.PI/2; status = 'run'; hold = 0; clock = 0; dB = 0; r = S.R;
+    trail = [{r:r, th:th}];
+    // STEP 1
+    b1 = 0; b1t = 0; u = 0.25; auto1 = false; setSlider('b1', 0);
+    // STEP 2
+    Bfix = 0.5; if(step === 2) u = 0.5;
+    // STEP 3
+    B0 = Math.min(p0c()/(CB*S.R), S.Bm*0.5);
+    tau = 0; B = B0; Btgt = B0; turns = 0; tReal = 0; pc = CB*S.R*B0; setSlider('hand', 0);
+    hist = [{t:0, B: step === 3 ? B0/S.Bm : 0}];
+  }
+  function setSlider(id, val){ var e = $(id); if(e){ e.value = val; $(id + '-out').textContent = val + ' %'; } }
+  function changeB(Bnew){
+    pc = Math.max(CB*S.R*B0*0.2, pc + CB*(S.k/2)*S.R*(Bnew - B));
+    B = Bnew; r = pc/(CB*B);
+  }
+  function energy(){ return Math.sqrt(pc*pc + MC2*MC2); }
+  function beta(){ return pc/energy(); }
+  function Bauto(t){ return Math.max(B0, S.Bm*Math.sin(Math.PI/2*t)); }
+  var SLOPE0 = Math.PI/2/DUR;
+  function eRel(){ return step === 1 ? dB/0.22 : dB/(S.Bm*SLOPE0*(mode === 'auto' ? gNow : 1)); }   // 誘導電場(符号つき、1 ≒ ふつうの強さ)
+  function emfNow(){
+    var w = 2*Math.PI*S.f, tt = Math.asin(Math.min(1, B/S.Bm))/w;
+    return status === 'top' ? 0 : S.k*Math.PI*S.R*S.R*S.Bm*w*Math.cos(w*tt);
+  }
+  function Bnorm(){ return step === 1 ? b1 : step === 2 ? (follow ? u : Bfix) : B/S.Bm; }   // グラフ用の磁場(最大 1)
+
+  // ---------- 描画部品 ----------
+  function arrowHead(ctx, x1, y1, x2, y2, color, w, h){
+    var len = Math.hypot(x2-x1, y2-y1); if(len < 2) return;
+    var a = Math.atan2(y2-y1, x2-x1); h = Math.min(h||10, len*0.6);
+    ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2 - Math.cos(a)*h*0.5, y2 - Math.sin(a)*h*0.5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2,y2);
+    ctx.lineTo(x2 - h*Math.cos(a-0.42), y2 - h*Math.sin(a-0.42));
+    ctx.lineTo(x2 - h*Math.cos(a+0.42), y2 - h*Math.sin(a+0.42));
+    ctx.closePath(); ctx.fillStyle = color; ctx.fill(); ctx.restore();
+  }
+  function bsym(ctx, x, y, rad, alpha){
+    ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = col.B; ctx.fillStyle = col.B; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, Math.max(1, rad*0.3), 0, 7); ctx.fill(); ctx.restore();
+  }
+  function roundRect(ctx, x, y, w, h, r){
+    ctx.beginPath(); ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r);
+    ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath();
+  }
+  function pill(v, t, x, y, size){
+    var ctx = v.ctx; ctx.font = '500 ' + size + 'px "Noto Sans JP", sans-serif';
+    var w = ctx.measureText(t).width + 12;
+    ctx.save(); ctx.globalAlpha = 0.9; ctx.fillStyle = v.C.card; roundRect(ctx, x - w/2, y - size - 2, w, size + 9, 6); ctx.fill(); ctx.restore();
+    v.label(t, x, y, v.C.ink, size, 'center');
+  }
+  // 場所ごとの磁場の強さ(0〜1 の見た目用)
+  function field(rho){
+    if(step === 1) return rho < 1 - W_TUBE ? b1 : 0;
+    if(step === 2) return rho < 1.42 ? Bnorm()*0.6 : 0;
+    var a = 0.5, bc = 1 + (S.k - 1)/(a*a), bmaxC = 1 + (S.k - 1)/0.25, bb = B/S.Bm;
+    if(rho < a) return bb*bc/bmaxC;
+    if(rho <= 1.15) return bb/bmaxC;
+    return Math.max(0, bb/bmaxC*(1 - (rho - 1.15)/0.25));
+  }
+  function zones(){ return step === 1 ? [[1 - W_TUBE, 0]] : step === 2 ? [[1.42, 0]] : [[1.4,1.15],[1.15,0.5],[0.5,0]]; }
+
+  function stateMsg(){
+    var e = eRel();
+    if(step === 2){
+      if(status === 'hit') return ['円から外れて、外へ飛び出した!(磁場が足りない)', col.E];
+      if(Math.abs(r - S.R)/S.R > 0.015) return ['速くなったのに磁場がそのまま → 外へふくらむ', col.E];
+      if(u >= 0.999) return ['速さに合わせて磁場を強くした → 同じ円のまま', col.v];
+      return [follow ? '速さに合わせて磁場も強くしている' : '電子が速くなっていく…', null];
+    }
+    if(status === 'hit') return [r < S.R ? '内側の壁にぶつかった!(押す力が足りない)' : '外側の壁にぶつかった!(押しすぎ)', col.E];
+    if(step === 3 && Math.abs(r - S.R)/S.R > 0.015) return [r < S.R ? '電子が内側へずれていく…' : '電子が外側へずれていく…', col.E];
+    if(status === 'top') return ['磁場が最大で変化しない → 誘導電場なし → 加速おわり', col.v];
+    if(Math.abs(e) < 0.04) return ['磁場が変化していない → 誘導電場なし → 速さは変わらない', null];
+    if(e > 0) return ['磁場が強くなっている → 誘導電場ができて加速', col.v];
+    return ['磁場が弱くなっている → 誘導電場が逆向き → 減速', col.E];
+  }
+  function spd(){ return step === 3 ? beta() : u; }
+
+  // ---------- 左:真上から見た図 ----------
+  function drawTop(v, P){
+    var ctx = v.ctx, C = v.C;
+    var cx = P.x + P.w/2, cy = P.y + P.h/2 + 8;
+    var Rp = Math.min(P.w, P.h)*0.34, s = Rp/S.R;
+    ctx.save();
+    zones().forEach(function(z){
+      var b = field((z[0] + z[1])/2 - 0.001);
+      ctx.globalAlpha = 0.04 + 0.34*Math.min(1, b);
+      ctx.fillStyle = col.B; ctx.beginPath(); ctx.arc(cx, cy, Rp*z[0], 0, 2*Math.PI);
+      if(z[1] > 0){ ctx.moveTo(cx + Rp*z[1], cy); ctx.arc(cx, cy, Rp*z[1], 0, 2*Math.PI, true); }
+      ctx.fill('evenodd');
+    });
+    ctx.restore();
+    var stp = Math.max(22, Rp/5.2), nn = Math.ceil(1.45*Rp/stp);
+    for(var gx = -nn; gx <= nn; gx++) for(var gy = -nn; gy <= nn; gy++){
+      var x = gx*stp, y = gy*stp, rho = Math.hypot(x, y)/Rp;
+      if(rho > 1.4) continue;
+      if(step !== 2 && Math.abs(rho - 1) < W_TUBE + 0.06) continue;
+      var b = field(rho); if(b < 0.01) continue;
+      bsym(ctx, cx + x, cy + y, 2.5 + 5.5*Math.sqrt(b), 0.3 + 0.65*Math.sqrt(b));
+    }
+    if(step === 1) pill(v, P.w < 360 ? '内側の磁場を変える' : 'この円の内側の磁場を変える', cx, cy + 4, P.w < 360 ? 10 : 12);
+    if(step === 3) pill(v, '鉄心(強い磁場)', cx, cy + Rp*0.5 + 14, 11);
+
+    // 管(STEP 2 は「回ってほしい円」の点線だけ)
+    ctx.save();
+    if(step !== 2){
+      ctx.fillStyle = C.card; ctx.globalAlpha = 0.92;
+      ctx.beginPath(); ctx.arc(cx, cy, Rp*(1 + W_TUBE), 0, 2*Math.PI); ctx.moveTo(cx + Rp*(1 - W_TUBE), cy); ctx.arc(cx, cy, Rp*(1 - W_TUBE), 0, 2*Math.PI, true); ctx.fill('evenodd');
+      ctx.globalAlpha = 1; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(cx, cy, Rp*(1 + W_TUBE), 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, Rp*(1 - W_TUBE), 0, 7); ctx.stroke();
+    }
+    ctx.setLineDash([3,4]); ctx.strokeStyle = step === 2 ? C.ink : C.faint; ctx.lineWidth = step === 2 ? 1.4 : 1;
+    ctx.beginPath(); ctx.arc(cx, cy, Rp, 0, 7); ctx.stroke();
+    ctx.restore();
+    var la = -0.25*Math.PI;
+    if(P.w >= 360) v.label(step === 2 ? '回ってほしい円' : '真空のドーナツ管', cx + Rp*1.12*Math.cos(la) + 4, cy - Rp*1.12*Math.sin(la) - 6 - Rp*0.08, C.soft, 11);
+
+    // 誘導電場(STEP 1・3)
+    var e = eRel(), ea = Math.min(1.3, Math.abs(e)), hasE = step !== 2 && ea > 0.04 && status !== 'top';
+    if(show.e && hasE){
+      var n = 12, rr = Rp*(1 + W_TUBE) + 13, half = 0.03 + 0.14*ea, sg = e > 0 ? 1 : -1;
+      for(var i = 0; i < n; i++){
+        var a0 = i*2*Math.PI/n + 0.12;
+        arrowHead(ctx, cx + rr*Math.cos(a0 + sg*half), cy - rr*Math.sin(a0 + sg*half),
+                       cx + rr*Math.cos(a0 - sg*half), cy - rr*Math.sin(a0 - sg*half), col.E, 2, 9);
+      }
+    }
+    if(step !== 2 && show.e) v.label(hasE ? '赤い矢印:誘導電場 E(' + (e > 0 ? '時計回り' : '反時計回り') + ')' : '誘導電場 E:なし', P.x + 10, P.y + 38, col.E, P.w < 300 ? 10 : 11);
+
+    // 通り道
+    if(show.tr && trail.length > 1){
+      ctx.save(); ctx.strokeStyle = col.el; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      for(var j = 1; j < trail.length; j++){
+        ctx.globalAlpha = 0.08 + 0.6*j/trail.length;
+        var p1 = trail[j-1], p2 = trail[j];
+        ctx.beginPath();
+        ctx.moveTo(cx + p1.r*s*Math.cos(p1.th), cy - p1.r*s*Math.sin(p1.th));
+        ctx.lineTo(cx + p2.r*s*Math.cos(p2.th), cy - p2.r*s*Math.sin(p2.th));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 電子とベクトル
+    var ex = cx + r*s*Math.cos(th), ey = cy - r*s*Math.sin(th);
+    var tx = -Math.sin(th), ty = -Math.cos(th);
+    if(show.v){
+      var L = 18 + 46*spd();
+      arrowHead(ctx, ex, ey, ex + tx*L, ey + ty*L, col.v, 2.6, 11);
+      v.label('v', ex + tx*(L + 8) - 3, ey + ty*(L + 8) + 4, col.v, 13);
+    }
+    if(show.f && step !== 1 && status !== 'hit'){
+      var fb = step === 2 ? Math.sqrt(u*Bnorm()) : Math.sqrt(B/S.Bm);
+      var Lf = 14 + 28*fb, dd = Math.hypot(cx - ex, cy - ey) || 1;
+      arrowHead(ctx, ex, ey, ex + (cx - ex)/dd*Lf, ey + (cy - ey)/dd*Lf, col.f, 2.6, 10);
+    }
+    var g = ctx.createRadialGradient(ex - 2.5, ey - 2.5, 1, ex, ey, 8);
+    g.addColorStop(0, '#fff'); g.addColorStop(1, col.el);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ex, ey, 8, 0, 7); ctx.fill();
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.1; ctx.stroke();
+    v.label('−', ex, ey + 4.5, '#fff', 14, 'center');
+
+    v.label('真上から見た図(磁場は手前向き)', P.x + 10, P.y + 20, C.ink, P.w < 300 ? 11 : 12);
+    var m = stateMsg();
+    v.label(m[0], P.x + 10, P.y + P.h - 10, m[1] || C.soft, P.w < 360 ? 10 : 12);
+  }
+
+  // ---------- 右:メーター ----------
+  function drawMeters(v, M){
+    var ctx = v.ctx, C = v.C, pad = 10, x0 = M.x + pad, w = M.w - 2*pad, narrow = M.w < 170, y = M.y + 20;
+    ctx.save(); ctx.strokeStyle = C.line; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(M.x + 0.5, M.y + 8); ctx.lineTo(M.x + 0.5, M.y + M.h - 8); ctx.stroke(); ctx.restore();
+
+    function hbar(label, frac, val, color){
+      v.label(label, x0, y, C.ink, narrow ? 10 : 11);
+      if(val) v.text(val, x0 + w, y, C.ink, narrow ? 10 : 11, 'right');
+      y += 6;
+      ctx.fillStyle = C.card; roundRect(ctx, x0, y, w, 10, 5); ctx.fill(); ctx.strokeStyle = C.line; ctx.stroke();
+      if(frac > 0){ ctx.fillStyle = color; roundRect(ctx, x0, y, Math.max(6, w*Math.min(1, frac)), 10, 5); ctx.fill(); }
+      y += 28;
+    }
+    function twoBars(title, l1, l2, h1r, h2r, a1, a2, judge, jcol){
+      v.label(title, x0, y, C.ink, narrow ? 11 : 12); y += 8;
+      var bh = Math.max(50, Math.min(110, M.h*0.22)), by0 = y + bh, bw = Math.min(36, w*0.24);
+      var bx1 = x0 + w*0.27 - bw/2, bx2 = x0 + w*0.73 - bw/2, big = Math.max(h1r, h2r, 1e-6);
+      var h1 = bh*0.9*h1r/big, h2 = bh*0.9*h2r/big;
+      ctx.save(); ctx.fillStyle = a1; ctx.fillRect(bx1, by0 - h1, bw, h1); ctx.fillStyle = a2; ctx.globalAlpha = 0.5; ctx.fillRect(bx2, by0 - h2, bw, h2); ctx.restore();
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.strokeRect(bx1, by0 - h1, bw, h1); ctx.strokeRect(bx2, by0 - h2, bw, h2);
+      ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x0, by0 + 0.5); ctx.lineTo(x0 + w, by0 + 0.5); ctx.stroke();
+      ctx.save(); ctx.setLineDash([3,3]); ctx.strokeStyle = C.soft; ctx.beginPath(); ctx.moveTo(bx1 - 4, by0 - h2); ctx.lineTo(bx2 + bw + 4, by0 - h2); ctx.stroke(); ctx.restore();
+      l1.forEach(function(t, i){ v.label(t, x0 + w*0.27, by0 + 14 + i*13, C.soft, 10, 'center'); });
+      l2.forEach(function(t, i){ v.label(t, x0 + w*0.73, by0 + 14 + i*13, C.soft, 10, 'center'); });
+      y = by0 + 14 + 13*Math.max(l1.length, l2.length) + 6;
+      v.label(judge, x0, y, jcol, narrow ? 10 : 11); y += 26;
+    }
+    function bGraph(){
+      v.label(step === 3 && mode === 'auto' ? (narrow ? '磁場の変化(交流)' : '電磁石の磁場の変化(交流)') : '磁場の変化(記録)', x0, y, C.ink, narrow ? 11 : 12); y += 8;
+      var gh = Math.min(76, M.h*0.16), gy0 = y + gh, gw = w, px, py, slopePx, autoG = step === 3 && mode === 'auto';
+      ctx.save(); ctx.strokeStyle = C.line; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0, gy0); ctx.lineTo(x0 + gw, gy0); ctx.moveTo(x0, y); ctx.lineTo(x0, gy0); ctx.stroke();
+      if(autoG){
+        ctx.fillStyle = col.v; ctx.globalAlpha = 0.13; ctx.fillRect(x0, y, gw*0.5, gh); ctx.globalAlpha = 1;
+        ctx.strokeStyle = C.soft; ctx.lineWidth = 1.5; ctx.beginPath();
+        for(var i = 0; i <= 60; i++){ var xx = x0 + gw*i/60, yy = gy0 - gh*0.92*Math.sin(Math.PI*i/60); i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); }
+        ctx.stroke();
+        var ph = Math.min(1, tau)*0.5;
+        px = x0 + gw*ph; py = gy0 - gh*0.92*Math.sin(Math.PI*ph);
+        slopePx = gh*0.92*Math.PI*Math.cos(Math.PI*ph)/gw;
+        v.label('強くなる間だけ加速', x0 + 3, gy0 + 14, col.v, 10);
+      } else {
+        var span = 10, tn = clock, st = false;
+        ctx.strokeStyle = col.B; ctx.lineWidth = 2; ctx.beginPath();
+        hist.forEach(function(q){ if(q.t < tn - span) return; var xx = x0 + gw*(1 - (tn - q.t)/span), yy = gy0 - gh*0.92*q.B; st ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); st = true; });
+        ctx.stroke();
+        px = x0 + gw; py = gy0 - gh*0.92*Bnorm();
+        slopePx = gh*0.92*(step === 1 ? dB : dB/S.Bm)*span/gw;
+        v.label('← 過去 10 秒', x0 + 3, gy0 + 14, C.faint, 10);
+      }
+      ctx.restore();
+      var tl = 34, ang = Math.atan(slopePx), ddx = Math.cos(ang)*tl, ddy = Math.sin(ang)*tl;
+      ctx.save(); ctx.strokeStyle = col.E; ctx.lineWidth = 2; ctx.beginPath();
+      if(autoG){ ctx.moveTo(px - ddx, py + ddy); ctx.lineTo(px + ddx, py - ddy); } else { ctx.moveTo(px - ddx*1.6, py + ddy*1.6); ctx.lineTo(px, py); }
+      ctx.stroke(); ctx.restore();
+      ctx.fillStyle = col.B; ctx.beginPath(); ctx.arc(px, py, 4.5, 0, 7); ctx.fill();
+      v.label('赤い線の傾き = 変化の速さ', x0, gy0 + 28, col.E, narrow ? 9 : 10);
+      y = gy0 + 42;
+      // 誘導電場メーター
+      var e = status === 'top' ? 0 : eRel(), mid = x0 + w/2;
+      v.label('誘導電場 E の強さ', x0, y, C.ink, narrow ? 10 : 11); y += 6;
+      ctx.fillStyle = C.card; roundRect(ctx, x0, y, w, 10, 5); ctx.fill(); ctx.strokeStyle = C.line; ctx.stroke();
+      var ew = Math.max(-1, Math.min(1, e/1.3))*w/2;
+      if(Math.abs(ew) > 1){ ctx.fillStyle = col.E; ctx.fillRect(Math.min(mid, mid + ew), y + 1, Math.abs(ew), 8); }
+      ctx.strokeStyle = C.ink; ctx.beginPath(); ctx.moveTo(mid, y - 3); ctx.lineTo(mid, y + 13); ctx.stroke();
+      v.label('減速', x0, y + 23, C.faint, 9); v.label('0', mid, y + 23, C.faint, 9, 'center'); v.label('加速', x0 + w, y + 23, C.faint, 9, 'right');
+      y += 44;
+    }
+
+    if(step === 1){
+      bGraph();
+      hbar('電子の速さ', u, '', col.v);
+    } else if(step === 2){
+      hbar('電子の速さ', u, '', col.v);
+      var need = u, have = Bnorm(), ok = Math.abs(need - have) < 0.01;
+      twoBars('磁場をくらべる', ['円を保つのに', '必要な磁場'], ['実際の', '磁場 B'], need, have, C.soft, col.B,
+              ok ? (narrow ? '同じ → 半径一定' : '同じ → 同じ円を回れる') : (narrow ? '足りない → 外へ' : '磁場が足りない → 外へ'), ok ? col.v : col.E);
+      if(y + 30 < M.y + M.h){ v.label('r = mv/(eB)', x0, y, C.soft, 11); y += 16; v.label('速さ 2 倍 → B も 2 倍', x0, y, C.soft, narrow ? 10 : 11); }
+    } else {
+      bGraph();
+      var d = S.k/2 - 1;
+      twoBars(narrow ? '運動量の増え方' : '運動量の増え方をくらべる', ['押して', '増える分'], ['円に', '必要な分'], S.k/2, 1, col.E, col.f,
+              Math.abs(d) < 0.005 ? (narrow ? '同じ → 半径一定' : '同じ → 半径が変わらない') : d < 0 ? (narrow ? '足りない → 内へ' : '押す力が足りない → 内へ') : (narrow ? '多すぎ → 外へ' : '押しすぎ → 外へ'),
+              Math.abs(d) < 0.005 ? col.v : col.E);
+      var K = energy() - MC2, Kmax = Math.sqrt(Math.pow(CB*S.R*S.Bm, 2) + MC2*MC2) - MC2;
+      if(y + 24 < M.y + M.h) hbar('エネルギー', K/Kmax, K < 1 ? (K*1000).toFixed(0) + ' keV' : K.toFixed(1) + ' MeV', col.B);
+    }
+  }
+
+  // ---------- UI ----------
+  function setBtns(){
+    document.querySelectorAll('[data-step]').forEach(function(b){ b.classList.toggle('primary', +b.dataset.step === step); });
+    document.querySelectorAll('[data-show]').forEach(function(el){ el.hidden = +el.dataset.show !== step; });
+    document.querySelectorAll('[data-k]').forEach(function(b){ b.classList.toggle('primary', Math.abs(parseFloat(b.dataset.k) - S.k) < 0.001); });
+    document.querySelectorAll('[data-mode]').forEach(function(b){ b.classList.toggle('primary', b.dataset.mode === mode); });
+    document.querySelectorAll('[data-follow]').forEach(function(b){ b.classList.toggle('primary', +b.dataset.follow === follow); });
+    document.querySelectorAll('[data-sp]').forEach(function(b){ b.classList.toggle('primary', !paused && parseFloat(b.dataset.sp) === speed); });
+    var pb = $('pause'); pb.classList.toggle('primary', paused); pb.textContent = paused ? '再開' : '停止';
+    $('hand-box').hidden = !(step === 3 && mode === 'hand');
+    $('ck-f-row').hidden = step === 1; $('ck-e-row').hidden = step === 2;
+    var t = SAY[step];
+    $('say').innerHTML = '<h3>' + t[0] + '</h3><p>' + t[1] + '</p><p class="try">やってみよう:' + t[2] + '</p>';
+  }
+  function setK(k){
+    S.k = k;
+    var el = $('c-k');
+    if(el){ el.value = k; el.dispatchEvent(new Event('input')); } else restart();
+  }
+  function fmtNum(n){ return n >= 1e4 ? Math.round(n/1e4) + ' 万' : Math.round(n).toLocaleString(); }
+
+  PhysSim({
+    state: S,
+    controls: [
+      { key:'k',   label:'平均磁場 ÷ 軌道の磁場', min:1.5, max:2.5, step:0.05, fmt:function(x){ return x.toFixed(2) + ' 倍'; } },
+      { key:'R',   label:'軌道の半径 R', min:0.1, max:1.0, step:0.05, fmt:function(x){ return (x*100).toFixed(0) + ' cm'; } },
+      { key:'Bm',  label:'軌道の磁場の最大値', min:0.1, max:1.0, step:0.05, fmt:function(x){ return x.toFixed(2) + ' T'; } },
+      { key:'f',   label:'交流の周波数', min:25, max:200, step:5, fmt:function(x){ return x + ' Hz'; } },
+      { key:'Kin', label:'入射エネルギー', min:10, max:200, step:10, fmt:function(x){ return x + ' keV'; } }
+    ],
+    onChange: function(){ restart(); setBtns(); },
+    init: function(v){
+      readCol();
+      if(window.matchMedia){ var mq = window.matchMedia('(prefers-color-scheme: dark)'); if(mq.addEventListener) mq.addEventListener('change', function(){ setTimeout(readCol, 0); }); }
+      document.querySelectorAll('[data-step]').forEach(function(b){ b.addEventListener('click', function(){ step = +b.dataset.step; paused = false; restart(); setBtns(); }); });
+      document.querySelectorAll('[data-k]').forEach(function(b){ b.addEventListener('click', function(){ setK(parseFloat(b.dataset.k)); }); });
+      document.querySelectorAll('[data-mode]').forEach(function(b){ b.addEventListener('click', function(){ mode = b.dataset.mode; paused = false; restart(); setBtns(); }); });
+      document.querySelectorAll('[data-follow]').forEach(function(b){ b.addEventListener('click', function(){ follow = +b.dataset.follow; paused = false; restart(); setBtns(); }); });
+      document.querySelectorAll('[data-sp]').forEach(function(b){ b.addEventListener('click', function(){ speed = parseFloat(b.dataset.sp); paused = false; setBtns(); }); });
+      v.extraButton('pause', function(){ paused = !paused; setBtns(); });
+      $('hand').addEventListener('input', function(){ var x = parseFloat($('hand').value)/100; Btgt = B0 + (S.Bm - B0)*x; $('hand-out').textContent = $('hand').value + ' %'; });
+      $('b1').addEventListener('input', function(){ auto1 = false; b1t = parseFloat($('b1').value)/100; $('b1-out').textContent = $('b1').value + ' %'; });
+      v.extraButton('auto1', function(){ auto1 = true; paused = false; setBtns(); });
+      [['ck-e','e'],['ck-v','v'],['ck-f','f'],['ck-tr','tr']].forEach(function(p){
+        var el = $(p[0]); el.addEventListener('change', function(){ show[p[1]] = el.checked; });
+      });
+      restart(); setBtns();
+    },
+    reset: function(){ restart(); },
+    resize: function(){},
+
+    step: function(v, h){
+      if(paused) return;
+      var dt = h*speed;
+      if(status === 'hit'){ dB = 0; hold -= dt; if(hold <= 0) restart(); return; }
+      clock += dt;
+      if(step === 1){
+        if(auto1){ b1t = Math.min(1, b1t + dt/6); setSlider('b1', Math.round(b1t*100)); if(b1t >= 1) auto1 = false; }
+        var old1 = b1, lim1 = HAND_RATE*dt;
+        b1 += Math.max(-lim1, Math.min(lim1, b1t - b1));
+        u = Math.max(0.12, Math.min(1, u + 0.75*(b1 - old1)));       // 押されたぶんだけ速くなる(比例モデル)
+        dB += ((b1 - old1)/dt - dB)*Math.min(1, dt*12);
+        r = S.R;
+      } else if(step === 2){
+        if(u < 1) u = Math.min(1, u + dt/8);
+        r = S.R*u/Bnorm();
+        if(r > 1.42*S.R){ r = 1.42*S.R; status = 'hit'; hold = 3; }
+      } else {
+        var Bold = B, Bn = B;
+        if(mode === 'auto'){
+          if(status === 'top'){ hold -= dt; if(hold <= 0) restart(); }
+          else {
+            // 条件からずれているときは、電子がずれていく様子が見えるよう、はじめだけ全体をゆっくり進める(グラフの点も同じく遅くなる)
+            var g = Math.abs(S.k - 2) < 0.005 ? 1 : 0.02 + 0.98*Math.min(1, Math.pow(B/(0.1*S.Bm), 2));
+            gNow = g; tau = Math.min(1, tau + g*dt/DUR); Bn = Bauto(tau);
+            if(tau >= 1){ status = 'top'; hold = HOLD_TOP; }
+          }
+        } else {
+          var lim = HAND_RATE*S.Bm*dt;
+          Bn = B + Math.max(-lim, Math.min(lim, Btgt - B));
+        }
+        if(Bn !== B){
+          changeB(Bn);
+          if(mode === 'auto'){
+            var tOld = tReal;
+            tReal = Math.asin(Math.min(1, B/S.Bm))/(2*Math.PI*S.f);
+            turns += beta()*2.998e8/(2*Math.PI*r)*(tReal - tOld);
+          }
+        }
+        dB += ((B - Bold)/dt - dB)*Math.min(1, dt*12);
+        if(status === 'top') dB = 0;
+      }
+      if(step !== 2 || true){
+        var lastH = hist[hist.length - 1];
+        if(clock - lastH.t > 0.05){ hist.push({t:clock, B:Bnorm()}); if(hist.length > 400) hist.shift(); }
+      }
+      th += 2*Math.PI*0.75*spd()*(S.R/r)*dt;
+      var last = trail[trail.length - 1];
+      if(Math.abs(th - last.th) > 0.05 || Math.abs(r - last.r) > 0.002*S.R){
+        trail.push({r:r, th:th});
+        var keep = (step === 1 || (step === 2 && follow) || (step === 3 && Math.abs(S.k - 2) < 0.005)) ? 140 : 900;
+        if(trail.length > keep) trail.splice(0, trail.length - keep);
+      }
+      if(step === 3 && Math.abs(r - S.R) > (W_TUBE - 0.012)*S.R){
+        status = 'hit'; hold = 3; r = S.R*(1 + Math.sign(r - S.R)*(W_TUBE - 0.012));
+      }
+    },
+
+    draw: function(v){
+      v.clear();
+      var W = v.W, H = v.H, mw = W >= 620 ? Math.max(200, Math.round(W*0.28)) : Math.round(W*0.38);
+      drawTop(v, {x:0, y:0, w:W - mw, h:H});
+      drawMeters(v, {x:W - mw, y:0, w:mw, h:H});
+    },
+
+    readout: function(){
+      if(step !== 3) return [['数値', 'STEP 3 で表示します']];
+      var K = energy() - MC2, auto = mode === 'auto';
+      return [
+        ['軌道の磁場 B', B.toFixed(3) + ' T'],
+        ['内側の平均磁場', (S.k*B).toFixed(3) + ' T'],
+        ['運動エネルギー', K < 1 ? (K*1000).toFixed(0) + ' keV' : K.toFixed(2) + ' MeV'],
+        ['速さ v', beta().toFixed(4) + ' c'],
+        ['軌道の半径 r', (r*100).toFixed(2) + ' cm'],
+        ['実際の経過時間', auto ? (tReal*1000).toFixed(2) + ' ms' : '—'],
+        ['実際の周回数', auto ? fmtNum(turns) + ' 周' : '—'],
+        ['1 周で得るエネルギー', auto ? emfNow().toFixed(1) + ' eV' : '—'],
+        ['誘導電場 E', auto ? (emfNow()/(2*Math.PI*S.R)).toFixed(1) + ' V/m' : '—']
+      ];
+    }
+  });
+})();
+
+</script>
+</body>
+</html>
